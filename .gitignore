@@ -1,0 +1,31 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+/out/
+/bin/
+
+# Go
+vendor/
+*.test
+*.out
+coverage.out
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env / secrets (never commit real secrets)
+.env
+.env.*
+!.env.example
+
+# Local kube noise (optional)
+kubeconfig.local

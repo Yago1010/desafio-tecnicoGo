@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: desafio-config
+  namespace: desafio-api
+data:
+  AWS_REGION: "us-east-1"
+  AWS_ENDPOINT_URL: "http://dynamodb-local:8000"
+  MOVIES_GRPC_ADDR: ":50052"
+  MOVIES_DYNAMODB_TABLE: "movies"
+  RABBITMQ_EXCHANGE: "movies"
+  RABBITMQ_URL: "amqp://guest:guest@rabbitmq:5672/"
+  RABBITMQ_QUEUE: "movies.events"
+  USERS_GRPC_ADDR: ":50051"
+  JWT_SECRET: "change-me-k8s"
+  GATEWAY_USERS_DIAL: "users:50051"
+  GATEWAY_MOVIES_DIAL: "movies:50052"

@@ -1,0 +1,45 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: users
+  namespace: desafio-api
+spec:
+  selector:
+    app: users
+  ports:
+    - port: 50051
+      targetPort: 50051
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: users
+  namespace: desafio-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: users
+  template:
+    metadata:
+      labels:
+        app: users
+    spec:
+      initContainers:
+        - name: wait-mysql
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z mysql 3306; do sleep 1; done"]
+      containers:
+        - name: users
+          image: desafio-api/users:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 50051
+          env:
+            - name: USERS_GRPC_ADDR
+              valueFrom:
+                configMapKeyRef:
+                  name: desafio-config
+                  key: USERS_GRPC_ADDR
+            - name: USERS_MYSQL_DSN
+              value: "root:root@tcp(mysql:3306)/desafio?parseTime=true&multiStatements=true"

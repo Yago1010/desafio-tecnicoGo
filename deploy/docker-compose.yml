@@ -1,0 +1,104 @@
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: desafio
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  dynamodb-local:
+    image: amazon/dynamodb-local:latest
+    command: ["-jar", "DynamoDBLocal.jar", "-inMemory", "-sharedDb"]
+    ports:
+      - "8000:8000"
+
+  users:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.users
+    environment:
+      USERS_GRPC_ADDR: ":50051"
+      USERS_MYSQL_DSN: root:root@tcp(mysql:3306)/desafio?parseTime=true&multiStatements=true
+      LOG_DEBUG: "0"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    expose:
+      - "50051"
+
+  movies:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.movies
+    environment:
+      MOVIES_GRPC_ADDR: ":50052"
+      MOVIES_DYNAMODB_TABLE: movies
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: dummy
+      AWS_SECRET_ACCESS_KEY: dummy
+      AWS_ENDPOINT_URL: http://dynamodb-local:8000
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      RABBITMQ_EXCHANGE: movies
+      LOG_DEBUG: "0"
+    depends_on:
+      - dynamodb-local
+      - rabbitmq
+    expose:
+      - "50052"
+
+  gateway:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.gateway
+    environment:
+      HTTP_ADDR: ":8080"
+      USERS_GRPC_DIAL: users:50051
+      MOVIES_GRPC_DIAL: movies:50052
+      JWT_SECRET: dev-insecure-change-me
+      LOG_DEBUG: "0"
+    depends_on:
+      - users
+      - movies
+    ports:
+      - "8080:8080"
+
+  worker:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.worker
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      RABBITMQ_QUEUE: movies.events
+      RABBITMQ_EXCHANGE: movies
+    depends_on:
+      - rabbitmq
+      - movies
+
+  seed:
+    profiles: ["seed"]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.seed
+    environment:
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: dummy
+      AWS_SECRET_ACCESS_KEY: dummy
+      AWS_ENDPOINT_URL: http://dynamodb-local:8000
+    volumes:
+      - ../data:/data:ro
+    command: ["-movies=/data/movies.json", "-table=movies", "-endpoint=http://dynamodb-local:8000"]
+    depends_on:
+      - dynamodb-local
+      - movies

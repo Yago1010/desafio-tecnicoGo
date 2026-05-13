@@ -1,0 +1,54 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  namespace: desafio-api
+spec:
+  type: NodePort
+  selector:
+    app: gateway
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      nodePort: 30080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  namespace: desafio-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gateway
+  template:
+    metadata:
+      labels:
+        app: gateway
+    spec:
+      containers:
+        - name: gateway
+          image: desafio-api/gateway:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: HTTP_ADDR
+              value: ":8080"
+            - name: JWT_SECRET
+              valueFrom:
+                configMapKeyRef:
+                  name: desafio-config
+                  key: JWT_SECRET
+            - name: USERS_GRPC_DIAL
+              valueFrom:
+                configMapKeyRef:
+                  name: desafio-config
+                  key: GATEWAY_USERS_DIAL
+            - name: MOVIES_GRPC_DIAL
+              valueFrom:
+                configMapKeyRef:
+                  name: desafio-config
+                  key: GATEWAY_MOVIES_DIAL
